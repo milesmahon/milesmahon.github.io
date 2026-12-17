@@ -9,6 +9,14 @@ const pages: Page[] = ['contact', 'work'];
 
 const workProjects = [
   {
+    title: 'Terrapin',
+    src: 'terrapin/poster.jpg',
+    alt: 'Watch the Terrapin desktop and iOS demo',
+    description:
+      'Offline word processor for macOS, Windows, and iOS. Built with TypeScript, React, ProseMirror, Electron, Capacitor, and Swift.',
+    href: '/terrapin/',
+  },
+  {
     title: 'Lanterns',
     src: 'img/lanterns.webp',
     alt: 'Lanterns puzzle board',
@@ -27,14 +35,19 @@ const workProjects = [
 ];
 
 export default function App() {
-  const [currentPage, setCurrentPage] = useState<Page>('home');
+  const [currentPage, setCurrentPage] = useState<Page>(() =>
+    window.location.hash === '#work' ? 'work' : 'home',
+  );
 
   const NavBar = () => (
     <div className="pt-4 pb-8 flex items-center relative z-10">
       <button
         key="home"
         type="button"
-        onClick={() => 'home' !== currentPage && setCurrentPage('home')}
+        onClick={() => {
+          if (window.location.hash === '#work') window.history.replaceState(null, '', '/');
+          setCurrentPage('home');
+        }}
         className="absolute left-0 md:left-4 flex items-center"
         aria-label="logo"
       >
@@ -83,14 +96,14 @@ export default function App() {
     return (
       <div className="h-screen w-full bg-[#1f1f1f] text-white overflow-hidden flex flex-col p-8">
         <NavBar />
-        <div className="flex-1 min-h-0 overflow-y-auto flex flex-col md:flex-row items-center md:justify-center gap-16 pb-8 md:pb-0 md:text-base text-sm">
+        <div className="flex-1 min-h-0 overflow-y-auto flex flex-col lg:flex-row items-center lg:justify-center gap-12 pb-8 lg:pb-0 md:text-base text-sm">
           {workProjects.map((project, index) => (
             <div
               key={project.title}
-              className={`md:text-center max-w-md ${index !== 0 ? 'md:mt-16' : ''}`}
+              className={`lg:text-center max-w-md shrink-0 lg:shrink ${index !== 0 ? 'lg:mt-16' : ''}`}
             >
               <h1 className="mb-8">{project.title}</h1>
-              <a href={project.href} target="_blank" rel="noreferrer" className="block group">
+              <a href={project.href} target={project.href.startsWith('/') ? undefined : '_blank'} rel="noreferrer" className="block group">
                 <Image
                   src={project.src}
                   alt={project.alt}
@@ -98,6 +111,11 @@ export default function App() {
                 />
               </a>
               <p className="text-zinc-400 mt-8">{project.description}</p>
+              {project.href === '/terrapin/' && (
+                <a href={project.href} className="inline-block mt-3 underline underline-offset-4">
+                  Watch demo →
+                </a>
+              )}
             </div>
           ))}
           {/* image stack example */}
