@@ -49,9 +49,9 @@ export default function App() {
           setCurrentPage('home');
         }}
         className="absolute left-0 md:left-4 flex items-center"
-        aria-label="logo"
+        aria-label="Miles Mahon home"
       >
-        <img src="img/logo.webp" alt="logo" className="h-16 w-auto" />
+        <img src="/img/wordmark.svg" alt="" width="64" height="64" />
       </button>
       <div className="ml-auto flex w-3/4 justify-center text-xs tracking-wide gap-8 md:m-auto md:w-auto md:text-base md:gap-12">
         {pages.map((page) => (

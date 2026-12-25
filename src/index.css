@@ -25,15 +25,6 @@
     background: linear-gradient(180deg, rgb(0 0 0 / 60%), rgb(0 0 0 / 44%) 54%, rgb(0 0 0 / 12%) 67%, rgb(0 0 0 / 70%));
   }
 
-  /* Blend the logo's dark square into the sky. */
-  .home nav {
-    mix-blend-mode: screen;
-  }
-
-  .home nav img {
-    filter: contrast(1.4);
-  }
-
   .home nav button {
     color: white;
   }
