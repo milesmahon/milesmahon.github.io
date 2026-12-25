@@ -1,0 +1,12 @@
+{
+  "name": "milesmahon-portfolio",
+  "compatibility_date": "2026-12-17",
+  "main": "worker.mjs",
+  "workers_dev": false,
+  "routes": [{ "pattern": "milesmahon.com/*", "zone_name": "milesmahon.com" }],
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "run_worker_first": ["/terrapin/terrapin-desktop-ios.mp4"]
+  }
+}

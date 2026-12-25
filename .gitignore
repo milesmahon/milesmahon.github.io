@@ -4,5 +4,7 @@ devnotes.txt
 vid/
 dist/
 node_modules/
+.cloudflare/
+.wrangler/
 .env
 .env.local
