@@ -3,19 +3,17 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './App';
 import './index.css';
-import { initAnalytics } from './lib/analytics';
 
 const rootElement = document.getElementById('root') as HTMLElement;
-const root = ReactDOM.createRoot(rootElement);
-
-root.render(
+const app = (
   <React.StrictMode>
     <App />
-  </React.StrictMode>,
+  </React.StrictMode>
 );
 
-requestAnimationFrame(() => {
-  rootElement.classList.add('ready');
-});
-
-initAnalytics();
+// The prerendered HTML is for home. URL fragments only reach the browser.
+if (rootElement.hasChildNodes() && window.location.hash !== '#work') {
+  ReactDOM.hydrateRoot(rootElement, app);
+} else {
+  ReactDOM.createRoot(rootElement).render(app);
+}

@@ -36,7 +36,7 @@ const workProjects = [
 
 export default function App() {
   const [currentPage, setCurrentPage] = useState<Page>(() =>
-    window.location.hash === '#work' ? 'work' : 'home',
+    typeof window !== 'undefined' && window.location.hash === '#work' ? 'work' : 'home',
   );
 
   const NavBar = () => (
@@ -139,15 +139,22 @@ export default function App() {
     <div className="h-screen w-full bg-[#1f1f1f] text-white overflow-hidden flex flex-col p-8">
       <NavBar />
 
-      <div
-        className="flex-1 relative overflow-hidden rounded-xl"
-        style={{
-          backgroundImage:
-            'linear-gradient(180deg, rgba(0,0,0,0.6) 0%, rgba(0,0,0,0) 55%, rgba(0,0,0,0.8) 100%), url(/img/header.webp)',
-          backgroundSize: 'cover',
-          backgroundPosition: 'center',
-        }}
-      >
+      <div className="flex-1 relative overflow-hidden rounded-xl">
+        <img
+          alt=""
+          src="/img/header-1600.webp"
+          srcSet="/img/header-960.webp 960w, /img/header-1600.webp 1600w, /img/header-2400.webp 2400w"
+          sizes="100vw"
+          fetchPriority="high"
+          className="absolute inset-0 h-full w-full object-cover"
+        />
+        <div
+          className="absolute inset-0"
+          style={{
+            backgroundImage:
+              'linear-gradient(180deg, rgba(0,0,0,0.6) 0%, rgba(0,0,0,0) 55%, rgba(0,0,0,0.8) 100%)',
+          }}
+        />
         <div className="absolute inset-0 flex items-center justify-center">
           <div className="text-center">
             <h1 className="mb-2 text-white drop-shadow-lg text-lg">Miles, programmer</h1>
