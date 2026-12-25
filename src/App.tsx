@@ -40,7 +40,7 @@ export default function App() {
   );
 
   const NavBar = () => (
-    <div className="pt-4 pb-8 flex items-center relative z-10">
+    <nav className="pt-4 pb-8 flex items-center relative z-10">
       <button
         key="home"
         type="button"
@@ -67,7 +67,7 @@ export default function App() {
           </button>
         ))}
       </div>
-    </div>
+    </nav>
   );
 
   if (currentPage === 'contact') {
@@ -136,10 +136,10 @@ export default function App() {
   }
 
   return (
-    <div className="h-screen w-full bg-[#1f1f1f] text-white overflow-hidden flex flex-col p-8">
+    <div className="home h-screen w-full bg-[#1f1f1f] text-white overflow-hidden flex flex-col p-8">
       <NavBar />
 
-      <div className="flex-1 relative overflow-hidden rounded-xl">
+      <div className="home-hero flex-1 relative overflow-hidden rounded-xl">
         <img
           alt=""
           src="/img/header-1600.webp"
@@ -148,13 +148,7 @@ export default function App() {
           fetchPriority="high"
           className="absolute inset-0 h-full w-full object-cover"
         />
-        <div
-          className="absolute inset-0"
-          style={{
-            backgroundImage:
-              'linear-gradient(180deg, rgba(0,0,0,0.6) 0%, rgba(0,0,0,0) 55%, rgba(0,0,0,0.8) 100%)',
-          }}
-        />
+        <div className="home-shade absolute inset-0" />
         <div className="absolute inset-0 flex items-center justify-center">
           <div className="text-center">
             <h1 className="mb-2 text-white drop-shadow-lg text-lg">Miles, programmer</h1>

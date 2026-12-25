@@ -4,6 +4,41 @@
 @tailwind components;
 @tailwind utilities;
 
+.home-shade {
+  background: linear-gradient(180deg, rgb(0 0 0 / 60%), transparent 55%, rgb(0 0 0 / 80%));
+}
+
+/* Include phones rotated beyond the usual mobile breakpoint. */
+@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) {
+  .home {
+    position: relative;
+    height: 100dvh;
+  }
+
+  .home-hero {
+    position: absolute;
+    inset: 0;
+    border-radius: 0;
+  }
+
+  .home-shade {
+    background: linear-gradient(180deg, rgb(0 0 0 / 60%), rgb(0 0 0 / 44%) 54%, rgb(0 0 0 / 12%) 67%, rgb(0 0 0 / 70%));
+  }
+
+  /* Blend the logo's dark square into the sky. */
+  .home nav {
+    mix-blend-mode: screen;
+  }
+
+  .home nav img {
+    filter: contrast(1.4);
+  }
+
+  .home nav button {
+    color: white;
+  }
+}
+
 :root {
   --font-size: 16px;
   --background: #ffffff;
