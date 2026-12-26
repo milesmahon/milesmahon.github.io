@@ -15,6 +15,7 @@ const workProjects = [
     description:
       'Offline word processor for macOS, Windows, and iOS. Built with TypeScript, React, ProseMirror, Electron, Capacitor, and Swift.',
     href: '/terrapin/',
+    linkText: 'Watch demo',
   },
   {
     title: 'Lanterns',
@@ -23,6 +24,7 @@ const workProjects = [
     description:
       'A logic puzzle game with lanterns and lighting effects. Rust engine compiled to WebAssembly, rendered with WebGL2.',
     href: 'https://lanterns.milesmahon.com',
+    linkText: 'Play Lanterns',
   },
   {
     title: 'epilens',
@@ -31,6 +33,7 @@ const workProjects = [
     description:
       'Three.js app for 3D visualization of brain imaging with Python/Flask and Rust/Tauri.',
     href: 'https://github.com/milesmahon/epilens',
+    linkText: 'View on GitHub',
   },
 ];
 
@@ -96,26 +99,35 @@ export default function App() {
     return (
       <div className="h-screen w-full bg-[#1f1f1f] text-white overflow-hidden flex flex-col p-8">
         <NavBar />
-        <div className="flex-1 min-h-0 overflow-y-auto flex flex-col lg:flex-row items-center lg:justify-center gap-12 pb-8 lg:pb-0 md:text-base text-sm">
-          {workProjects.map((project, index) => (
-            <div
-              key={project.title}
-              className={`lg:text-center max-w-md shrink-0 lg:shrink ${index !== 0 ? 'lg:mt-16' : ''}`}
-            >
-              <h1 className="mb-8">{project.title}</h1>
-              <a href={project.href} target={project.href.startsWith('/') ? undefined : '_blank'} rel="noreferrer" className="block group">
+        <div
+          className="mx-auto grid min-h-0 w-full max-w-md flex-1 grid-cols-1 content-start gap-12
+            overflow-y-auto pb-8 text-sm md:text-base lg:max-w-[90rem] lg:grid-cols-3 lg:gap-y-0
+            lg:px-1.5 lg:pb-0 lg:text-center lg:[align-content:safe_center]"
+        >
+          {workProjects.map((project) => (
+            <div key={project.title} className="lg:grid lg:row-span-4 lg:grid-rows-subgrid">
+              <h1 className="mb-8 lg:mb-6">{project.title}</h1>
+              <a
+                href={project.href}
+                target={project.href.startsWith('/') ? undefined : '_blank'}
+                rel="noreferrer"
+                className="block group"
+              >
                 <Image
                   src={project.src}
                   alt={project.alt}
-                  className="mx-auto object-contain rounded-lg transition-transform duration-200 group-hover:scale-[1.02]"
+                  className="w-full lg:aspect-[3/2] object-cover rounded-lg transition-transform duration-200 group-hover:scale-[1.02]"
                 />
               </a>
-              <p className="text-zinc-400 mt-8">{project.description}</p>
-              {project.href === '/terrapin/' && (
-                <a href={project.href} className="inline-block mt-3 underline underline-offset-4">
-                  Watch demo →
-                </a>
-              )}
+              <p className="text-zinc-400 mt-8 lg:mt-6 lg:text-balance">{project.description}</p>
+              <a
+                href={project.href}
+                target={project.href.startsWith('/') ? undefined : '_blank'}
+                rel="noreferrer"
+                className="mt-3 inline-block justify-self-center underline underline-offset-4"
+              >
+                {project.linkText} →
+              </a>
             </div>
           ))}
           {/* image stack example */}
