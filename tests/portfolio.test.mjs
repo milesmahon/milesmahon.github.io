@@ -7,18 +7,25 @@ test('built homepage contains visible content and local responsive assets', asyn
   const html = await readFile('dist/index.html', 'utf8');
   assert.match(html, /<h1[^>]*>Miles, programmer<\/h1>/);
   assert.doesNotMatch(html, /fonts\.googleapis|fonts\.gstatic|node_modules|posthog/i);
-  const srcset = html.match(/\ssrcset="([^"]+)"/i)?.[1];
-  assert.ok(srcset);
-  const images = srcset.split(',').map((entry) => entry.trim().split(' ')[0]);
-  assert.ok(images.length >= 2);
-  for (const image of images) {
-    assert.ok((await readFile('dist' + image)).length < 350_000);
+  assert.doesNotMatch(html, /<link rel="stylesheet"/);
+  assert.match(html, /\.home-hero\s*\{/);
+  const sets = Array.from(html.matchAll(/\ssrcset="([^"]+)"/gi), (match) => match[1]);
+  assert.ok(sets.some((set) => set.includes('header-portrait.avif')));
+  assert.ok(sets.some((set) => set.includes('header-portrait.webp')));
+  assert.ok(sets.some((set) => set.includes('.webp') && set.includes(',')));
+  for (const set of sets) {
+    for (const entry of set.split(',')) {
+      const image = entry.trim().split(' ')[0];
+      assert.ok((await readFile('dist' + image)).length < 350_000);
+    }
   }
 });
 
 test('Terrapin waits for playback and supports video seeking', async () => {
   const html = await readFile('dist/terrapin/index.html', 'utf8');
   assert.match(html, /<video[^>]+preload="none"/);
+  assert.match(html, /poster="poster.webp"/);
+  assert.ok((await readFile('dist/terrapin/poster.webp')).length < 100_000);
   const url = 'https://milesmahon.com/terrapin/terrapin-desktop-ios.mp4';
   const env = {
     ASSETS: {

@@ -13,7 +13,12 @@ await build({
   },
 });
 const { default: App } = await import('../node_modules/.cache/prerender/app.mjs');
-const html = await readFile('dist/index.html', 'utf8');
+let html = await readFile('dist/index.html', 'utf8');
+// The portfolio has one small stylesheet. Embed it to avoid a blocking round trip.
+for (const [tag, path] of html.matchAll(/<link rel="stylesheet"[^>]*href="(\/assets\/[^"]+\.css)"[^>]*>/g)) {
+  const css = await readFile('dist' + path, 'utf8');
+  html = html.replace(tag, () => `<style>${css}</style>`);
+}
 const root = '<div id="root"></div>';
 if (!html.includes(root)) throw new Error('Missing homepage mount point');
 const markup = renderToString(createElement(App));

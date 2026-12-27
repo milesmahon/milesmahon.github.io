@@ -10,7 +10,7 @@ const pages: Page[] = ['contact', 'work'];
 const workProjects = [
   {
     title: 'Terrapin',
-    src: 'terrapin/poster.jpg',
+    src: 'terrapin/poster.webp',
     alt: 'Watch the Terrapin desktop and iOS demo',
     description:
       'Offline word processor for macOS, Windows, and iOS. Built with TypeScript, React, ProseMirror, Electron, Capacitor, and Swift.',
@@ -152,14 +152,31 @@ export default function App() {
       <NavBar />
 
       <div className="home-hero flex-1 relative overflow-hidden rounded-xl">
-        <img
-          alt=""
-          src="/img/header-1600.webp"
-          srcSet="/img/header-960.webp 960w, /img/header-1600.webp 1600w, /img/header-2400.webp 2400w"
-          sizes="100vw"
-          fetchPriority="high"
-          className="absolute inset-0 h-full w-full object-cover"
-        />
+        <picture>
+          <source
+            type="image/avif"
+            media="(max-width: 767px) and (max-aspect-ratio: 3/4)"
+            srcSet="/img/header-portrait.avif"
+          />
+          <source
+            type="image/webp"
+            media="(max-width: 767px) and (max-aspect-ratio: 3/4)"
+            srcSet="/img/header-portrait.webp"
+          />
+          <source
+            type="image/avif"
+            srcSet="/img/header-960.avif 960w, /img/header-1600.avif 1600w, /img/header-2400.avif 2400w"
+            sizes="100vw"
+          />
+          <img
+            alt=""
+            src="/img/header-1600.webp"
+            srcSet="/img/header-960.webp 960w, /img/header-1600.webp 1600w, /img/header-2400.webp 2400w"
+            sizes="100vw"
+            fetchPriority="high"
+            className="absolute inset-0 h-full w-full object-cover"
+          />
+        </picture>
         <div className="home-shade absolute inset-0" />
         <div className="absolute inset-0 flex items-center justify-center">
           <div className="text-center">
