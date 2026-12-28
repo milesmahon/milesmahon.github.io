@@ -8,6 +8,9 @@ let paused = false;
 let interval = 1000 / 30;
 let cost = 0;
 let ready = false;
+let flightTime = 0;
+const stagger = 2.6;
+const fade = 0.7;
 let width = 0,
   height = 0;
 const { sin, cos, sqrt, min, max } = Math;
@@ -20,8 +23,23 @@ function draw() {
   const size = min(5, max(2.8, scale * 3.4), height / 34);
   ctx.clearRect(0, 0, width, height);
   ctx.fillStyle = '#171a22';
+  ctx.globalAlpha = 1;
   ctx.beginPath();
+  const entering = flightTime < stagger + fade;
+  let opacity = 1;
   for (let i = 0; i < flock.count; i++) {
+    // Array order is independent of position. Stagger by index so entrances
+    // scatter across the sky, with adjacent opacity levels batched together.
+    if (entering) {
+      const age = flightTime - (i / flock.birds.length) * stagger;
+      if (age <= 0) break;
+      const alpha = Math.round(min(1, age / fade) * 24) / 24;
+      if (alpha !== opacity) {
+        if (i > 0) ctx.fill();
+        ctx.beginPath();
+        ctx.globalAlpha = opacity = alpha;
+      }
+    }
     const b = flock.birds[i];
     const depth = 820 / (820 + b.z);
     const x = width / 2 + scale * depth * b.x;
@@ -34,9 +52,10 @@ function draw() {
     const fx = (b.vx - (b.vz * b.x * depth) / 820) * forward;
     const fy = (b.vy - (b.vz * b.y * depth) / 820) * forward;
     const side = (b.vz + (b.vx * b.x * depth) / 820) / speed;
-    const stroke = sin(b.phase) * 0.87 - 0.18;
-    const reach = cos(stroke) * span;
-    const lift = sin(stroke) * span;
+    // Gliders hold their wings open. Only flapping birds need a sine.
+    const stroke = b.phase > 0 ? 0.56 * sin(b.phase) - 0.22 : -0.22;
+    const reach = sqrt(1 - stroke * stroke) * span;
+    const lift = stroke * span;
     const roll = sin(b.bank),
       level = cos(b.bank);
     const wx = reach * side * level;
@@ -62,7 +81,11 @@ function draw() {
 
 function frame() {
   const now = performance.now();
-  if (last && !paused) flock.step(min(0.05, (now - last) / 1000));
+  if (last && !paused) {
+    const dt = min(0.05, (now - last) / 1000);
+    flightTime += dt;
+    flock.step(dt);
+  }
   draw();
   if (!ready) {
     self.postMessage('ready');

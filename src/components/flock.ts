@@ -2,71 +2,95 @@
 // fixed-size. The 3D distance check rejects birds in aliased cells.
 const radius = 32;
 const cell = (x: number, y: number, z: number) => (x & 31) | ((y & 15) << 5) | ((z & 15) << 9);
-const { sin, cos, sqrt, random, floor } = Math;
+const { sin, cos, sqrt, floor, PI } = Math;
+const beatEnd = 4 * PI;
+
+// The flock shares a route, but each bird samples it at a different time.
+// Independent phases, speeds and a wandering heading vary the sweeps and turns.
+function flightPath(random: () => number) {
+  const angle = () => random() * 2 * PI;
+  const heading = angle(),
+    climb = angle(),
+    depth = angle(),
+    fork = angle(),
+    drift = angle();
+  const sweepRate = 0.33 + random() * 0.13;
+  const climbRate = 1.04 + random() * 0.51;
+  const depthRate = 0.48 + random() * 0.24;
+
+  return (t: number, group: number, orbit: number, target: { x: number; y: number; z: number }) => {
+    const split = group * (1 - cos(t * 0.64 + fork)) * 0.5;
+    const swirl = orbit + t * 1.1;
+    const sweep = heading + t * sweepRate + 0.52 * sin(t * 0.43 + drift);
+    target.x =
+      215 * sin(sweep) + 40 * sin(t * 0.74 + climb) + 60 * split * cos(t + depth) + 42 * cos(swirl);
+    target.y =
+      36 * sin(t * climbRate + climb) + 36 * split * sin(t * 1.6 + heading) + 34 * sin(swirl);
+    target.z = 155 * sin(t * depthRate + depth) + 88 * split + 52 * cos(swirl + t * 0.84);
+  };
+}
 
 export class Flock {
   private heads = new Int32Array(32 * 16 * 16);
   private next: Int32Array;
   private time = 0;
+  private nextSteer = 0;
+  private route;
+  private target = { x: 0, y: 0, z: 0 };
   readonly birds;
   count: number;
 
-  constructor(count: number) {
+  constructor(count: number, random = Math.random) {
     this.next = new Int32Array(count);
     this.count = count;
+    this.route = flightPath(random);
     this.birds = Array.from({ length: count }, () => {
-      const lag = (random() + random() - 1) * 2;
+      const lag = (random() + random() - 1) * 2.35;
       const group = random() < 0.38 ? -1 : 1;
+      const orbit = random() * 2 * PI;
+      // Start already moving along this visit's route.
+      this.route(lag - 0.1, group, orbit, this.target);
+      const { x, y, z } = this.target;
+      this.route(lag, group, orbit, this.target);
+      const glide = 14 + random() * 22;
       return {
-        x: 250 * sin(lag * 0.47 - 0.65) + (random() - 0.5) * 88,
-        y: 35 * sin(lag * 1.6) + (random() - 0.5) * 54,
-        z: 165 * sin(lag * 0.68) + (random() - 0.5) * 90,
-        vx: 100,
-        vy: 20 * cos(lag * 1.6),
-        vz: 85,
+        x: this.target.x + (random() - 0.5) * 70,
+        y: this.target.y + (random() - 0.5) * 42,
+        z: this.target.z + (random() - 0.5) * 70,
+        vx: (this.target.x - x) * 10,
+        vy: (this.target.y - y) * 10,
+        vz: (this.target.z - z) * 10,
         ax: 0,
         ay: 0,
         az: 0,
+        neighbors: 0,
         bank: 0,
         lag,
         group,
-        orbit: random() * 6.28,
-        phase: random() * 6.28,
-        beat: 22 + random() * 9,
+        orbit,
+        glide,
+        phase: random() * (beatEnd + glide) - glide,
+        beat: 17 + random() * 5,
       };
     });
   }
 
-  step(dt: number) {
-    this.time += dt;
+  private steer() {
     const { birds, count, heads, next } = this;
     heads.fill(-1);
     for (let i = 0; i < count; i++) {
       const b = birds[i];
-      const key = cell(floor(b.x / radius), floor(b.y / radius), floor(b.z / radius));
-      next[i] = heads[key];
-      heads[key] = i;
-    }
-
-    for (let i = 0; i < count; i++) {
-      const b = birds[i];
+      b.ax = b.ay = b.az = b.neighbors = 0;
       const cx = floor(b.x / radius),
         cy = floor(b.y / radius),
         cz = floor(b.z / radius);
-      let sx = 0,
-        sy = 0,
-        sz = 0,
-        vx = 0,
-        vy = 0,
-        vz = 0,
-        n = 0;
+      // Insert after searching. Each pair contributes equal and opposite
+      // steering forces, so we only need to visit it once.
       let checks = 0;
-      // Bound work even during a tight turn when many birds share one cell.
       neighbors: for (let x = cx - 1; x <= cx + 1; x++) {
         for (let y = cy - 1; y <= cy + 1; y++) {
           for (let z = cz - 1; z <= cz + 1; z++) {
             for (let j = heads[cell(x, y, z)]; j !== -1; j = next[j]) {
-              if (i === j) continue;
               if (++checks > 128) break neighbors;
               const other = birds[j];
               const dx = other.x - b.x,
@@ -74,34 +98,45 @@ export class Flock {
                 dz = other.z - b.z;
               const d2 = dx * dx + dy * dy + dz * dz;
               if (d2 >= radius * radius) continue;
-              // Cohesion at distance, stronger separation within 13 units.
-              const pull = d2 < 169 ? 1 - 76 * (13 / sqrt(d2 + 0.01) - 1) : 1;
-              sx += dx * pull;
-              sy += dy * pull;
-              sz += dz * pull;
-              vx += other.vx - b.vx;
-              vy += other.vy - b.vy;
-              vz += other.vz - b.vz;
-              n++;
+              // Cohesion and alignment, with stronger separation up close.
+              const pull = d2 < 169 ? 1.8 * (1 - 76 * (13 / sqrt(d2 + 0.01) - 1)) : 1.8;
+              const fx = dx * pull + 2 * (other.vx - b.vx);
+              const fy = dy * pull + 2 * (other.vy - b.vy);
+              const fz = dz * pull + 2 * (other.vz - b.vz);
+              b.ax += fx;
+              b.ay += fy;
+              b.az += fz;
+              other.ax -= fx;
+              other.ay -= fy;
+              other.az -= fz;
+              b.neighbors++;
+              other.neighbors++;
             }
           }
         }
       }
-      // A shared long-range heading keeps the flock in the sky. Two
-      // currents diverge and rejoin, with the turn rippling down the flock.
-      const t = this.time * 0.84 + b.lag;
-      const split = b.group * (1 - cos(t * 0.76)) * 0.5;
-      const swirl = b.orbit + t * 1.3;
-      const tx = 245 * sin(t * 0.47 - 0.65) + 62 * split * cos(t * 1.3) + 42 * cos(swirl);
-      const ty = 36 * sin(t * 1.6) + 38 * split * sin(t * 1.9) + 34 * sin(swirl);
-      const tz = 165 * sin(t * 0.68) + 96 * split + 52 * cos(swirl + t);
-      const weight = 1 / Math.max(1, n);
-      b.ax = (sx * 1.8 + vx * 2) * weight + 3.8 * (tx - b.x) - 2.7 * b.vx;
-      b.ay = (sy * 1.8 + vy * 2) * weight + 3.8 * (ty - b.y) - 2.7 * b.vy;
-      b.az = (sz * 1.8 + vz * 2) * weight + 3.8 * (tz - b.z) - 2.7 * b.vz;
+      const key = cell(cx, cy, cz);
+      next[i] = heads[key];
+      heads[key] = i;
     }
+    for (let i = 0; i < count; i++) {
+      const b = birds[i];
+      const weight = 1 / Math.max(1, b.neighbors);
+      this.route(this.time + b.lag, b.group, b.orbit, this.target);
+      b.ax = b.ax * weight + 3.8 * (this.target.x - b.x) - 2.7 * b.vx;
+      b.ay = b.ay * weight + 3.8 * (this.target.y - b.y) - 2.7 * b.vy;
+      b.az = b.az * weight + 3.8 * (this.target.z - b.z) - 2.7 * b.vz;
+    }
+  }
 
-    // Integrate only after all birds have seen the same snapshot.
+  step(dt: number) {
+    this.time += dt;
+    // Reuse steering between updates while integrating motion on every frame.
+    if (this.time >= this.nextSteer) {
+      this.steer();
+      this.nextSteer += 1 / 15;
+    }
+    const { birds, count } = this;
     for (let i = 0; i < count; i++) {
       const b = birds[i];
       const turn = (b.vx * b.az - b.vz * b.ax) / (40 + sqrt(b.vx * b.vx + b.vz * b.vz));
@@ -113,7 +148,9 @@ export class Flock {
       b.x += b.vx * dt;
       b.y += b.vy * dt;
       b.z += b.vz * dt;
+      // Two beats followed by an individual glide (negative phase).
       b.phase += dt * b.beat;
+      if (b.phase >= beatEnd) b.phase -= beatEnd + b.glide;
     }
   }
 }

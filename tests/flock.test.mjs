@@ -4,7 +4,7 @@ import { Flock } from '../src/components/flock.ts';
 
 test('birds separate, align and cohere across cells in depth', () => {
   const acceleration = (distance, speed = 0) => {
-    const flock = new Flock(2);
+    const flock = new Flock(2, () => 0.5);
     const [a, b] = flock.birds;
     Object.assign(a, { x: 0, y: 0, z: -1, vx: 0, vy: 0, vz: 0, lag: 0, orbit: 0, group: 1 });
     Object.assign(b, { x: 0, y: 0, z: distance - 1, vx: speed, vy: 0, vz: 0 });
@@ -17,6 +17,22 @@ test('birds separate, align and cohere across cells in depth', () => {
   assert.ok(acceleration(22, 30).ax > alone.ax);
   // A full grid wrap aliases a near cell but must not affect steering.
   assert.equal(acceleration(16 * 32 + 6).az, alone.az);
+});
+
+test('each route varies while birds alternate between flapping and gliding', () => {
+  const a = new Flock(1, () => 0.2);
+  const b = new Flock(1, () => 0.7);
+  // Match the individual bird so only the route differs.
+  Object.assign(b.birds[0], a.birds[0]);
+  a.step(1 / 30);
+  b.step(1 / 30);
+  assert.notEqual(a.birds[0].ax, b.birds[0].ax);
+  let gliding = 0;
+  for (let i = 0; i < 180; i++) {
+    a.step(1 / 30);
+    if (a.birds[0].phase <= 0) gliding++;
+  }
+  assert.ok(gliding > 90 && gliding < 160);
 });
 
 test('the flock stays finite through tight turns and a reduced bird budget', () => {

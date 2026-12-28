@@ -2,30 +2,26 @@ import { useEffect, useRef, useState } from 'react';
 
 export function SkyFlock() {
   const sky = useRef<HTMLDivElement>(null);
-  const [ready, setReady] = useState(false);
-  const [paused, setPaused] = useState(false);
-  const pausedRef = useRef(false);
-  const worker = useRef<Worker | null>(null);
+  const [state, setState] = useState<'idle' | 'playing' | 'paused'>('idle');
+  const toggle = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     const host = sky.current!;
-    const connection = (navigator as Navigator & { connection?: { saveData?: boolean } })
-      .connection;
     if (
       !window.Worker ||
       !HTMLCanvasElement.prototype.transferControlToOffscreen ||
-      !window.ResizeObserver ||
-      connection?.saveData
+      !window.ResizeObserver
     )
       return;
 
-    const motion = matchMedia('(prefers-reduced-motion: reduce)');
+    let worker: Worker | null = null;
+    let paused = false;
     let loaded = document.readyState === 'complete';
     let idle = 0;
     const observer = new ResizeObserver(resize);
 
     function resize() {
-      worker.current?.postMessage({
+      worker?.postMessage({
         width: host.clientWidth,
         height: host.clientHeight,
         scale: Math.min(devicePixelRatio, 2),
@@ -33,28 +29,27 @@ export function SkyFlock() {
     }
 
     function stop() {
-      worker.current?.terminate();
-      worker.current = null;
+      worker?.terminate();
+      worker = null;
       observer.disconnect();
       host.replaceChildren();
-      setReady(false);
+      setState('idle');
     }
 
     function start() {
       idle = 0;
-      if (document.hidden || motion.matches || worker.current) return;
+      if (document.hidden || worker) return;
       try {
         const canvas = document.createElement('canvas');
         canvas.className = 'h-full w-full';
         const surface = canvas.transferControlToOffscreen();
-        const thread = new Worker(new URL('./flock.worker.ts', import.meta.url), {
+        worker = new Worker(new URL('./flock.worker.ts', import.meta.url), {
           type: 'module',
         });
-        worker.current = thread;
-        thread.onerror = stop;
-        thread.onmessage = () => setReady(true);
+        worker.onerror = stop;
+        worker.onmessage = () => setState(paused ? 'paused' : 'playing');
         host.append(canvas);
-        thread.postMessage({ surface, paused: pausedRef.current }, [surface]);
+        worker.postMessage({ surface, paused }, [surface]);
         observer.observe(host);
       } catch {
         stop();
@@ -62,9 +57,7 @@ export function SkyFlock() {
     }
 
     function sync() {
-      if (motion.matches) stop();
-      else if (worker.current)
-        worker.current.postMessage({ paused: document.hidden || pausedRef.current });
+      if (worker) worker.postMessage({ paused: document.hidden || paused });
       else if (loaded && !document.hidden && !idle) {
         idle = window.requestIdleCallback
           ? window.requestIdleCallback(start, { timeout: 1500 })
@@ -77,40 +70,42 @@ export function SkyFlock() {
       sync();
     }
 
+    toggle.current = () => {
+      paused = !paused;
+      setState(paused ? 'paused' : 'playing');
+      sync();
+    };
+
     sync();
     window.addEventListener('load', onLoad);
     document.addEventListener('visibilitychange', sync);
-    motion.addEventListener('change', sync);
     return () => {
+      toggle.current = null;
       window.removeEventListener('load', onLoad);
       document.removeEventListener('visibilitychange', sync);
-      motion.removeEventListener('change', sync);
       if (window.cancelIdleCallback) window.cancelIdleCallback(idle);
       else clearTimeout(idle);
       stop();
     };
   }, []);
 
+  const playing = state === 'playing';
   return (
     <>
       <div
         ref={sky}
         aria-hidden="true"
-        className={`home-sky absolute inset-x-0 top-0 bottom-[56%] pointer-events-none transition-opacity duration-700 ${ready ? 'opacity-100' : 'opacity-0'}`}
+        className="home-sky absolute inset-x-0 top-0 bottom-[56%] pointer-events-none"
       />
-      {ready && (
+      {state !== 'idle' && (
         <button
           type="button"
-          aria-label={paused ? 'Resume birds' : 'Pause birds'}
+          aria-label={playing ? 'Pause birds' : 'Resume birds'}
           className="absolute bottom-2 right-2 z-10 grid h-11 w-11 place-items-center text-white/60 hover:text-white focus-visible:text-white"
-          onClick={() => {
-            pausedRef.current = !paused;
-            setPaused(!paused);
-            worker.current?.postMessage({ paused: !paused });
-          }}
+          onClick={() => toggle.current?.()}
         >
           <svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor" aria-hidden="true">
-            <path d={paused ? 'M3 1L12 7 3 13Z' : 'M3 2h2v10H3zM9 2h2v10H9z'} />
+            <path d={playing ? 'M3 2h2v10H3zM9 2h2v10H9z' : 'M3 1L12 7 3 13Z'} />
           </svg>
         </button>
       )}
