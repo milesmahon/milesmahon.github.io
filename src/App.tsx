@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Image } from './components/Image';
 import { CopyEmail } from './components/CopyEmail';
+import { SkyFlock } from './components/SkyFlock';
 // import { ImgStack } from 'img-stacks';
 
 type Page = 'home' | 'contact' | 'work';
@@ -177,6 +178,7 @@ export default function App() {
             className="absolute inset-0 h-full w-full object-cover"
           />
         </picture>
+        <SkyFlock />
         <div className="home-shade absolute inset-0" />
         <div className="absolute inset-0 flex items-center justify-center">
           <div className="text-center">

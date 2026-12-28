@@ -1,0 +1,33 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { Flock } from '../src/components/flock.ts';
+
+test('birds separate, align and cohere across cells in depth', () => {
+  const acceleration = (distance, speed = 0) => {
+    const flock = new Flock(2);
+    const [a, b] = flock.birds;
+    Object.assign(a, { x: 0, y: 0, z: -1, vx: 0, vy: 0, vz: 0, lag: 0, orbit: 0, group: 1 });
+    Object.assign(b, { x: 0, y: 0, z: distance - 1, vx: speed, vy: 0, vz: 0 });
+    flock.step(1 / 30);
+    return a;
+  };
+  const alone = acceleration(100);
+  assert.ok(acceleration(6).az < alone.az);
+  assert.ok(acceleration(22).az > alone.az);
+  assert.ok(acceleration(22, 30).ax > alone.ax);
+  // A full grid wrap aliases a near cell but must not affect steering.
+  assert.equal(acceleration(16 * 32 + 6).az, alone.az);
+});
+
+test('the flock stays finite through tight turns and a reduced bird budget', () => {
+  const flock = new Flock(320);
+  for (let i = 0; i < 480; i++) {
+    if (i === 240) flock.count = 180;
+    flock.step(i % 2 ? 1 / 30 : 0.05);
+    for (let j = 0; j < flock.count; j++) {
+      const b = flock.birds[j];
+      assert.ok(Math.abs(b.x) < 600 && Math.abs(b.y) < 220 && Math.abs(b.z) < 500);
+      assert.ok(Math.abs(b.bank) <= 1);
+    }
+  }
+});

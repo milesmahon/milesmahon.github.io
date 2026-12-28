@@ -21,6 +21,10 @@
     border-radius: 0;
   }
 
+  .home-sky {
+    top: 5.5rem;
+  }
+
   .home-shade {
     background: linear-gradient(180deg, rgb(0 0 0 / 60%), rgb(0 0 0 / 44%) 54%, rgb(0 0 0 / 12%) 67%, rgb(0 0 0 / 70%));
   }
