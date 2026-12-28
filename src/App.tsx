@@ -100,39 +100,44 @@ export default function App() {
     return (
       <div className="h-screen w-full bg-[#1f1f1f] text-white overflow-hidden flex flex-col p-8">
         <NavBar />
-        <div
-          className="mx-auto grid min-h-0 w-full max-w-md flex-1 grid-cols-1 content-start gap-12
-            overflow-y-auto pb-8 text-sm md:text-base lg:max-w-[90rem] lg:grid-cols-3 lg:gap-y-0
-            lg:px-1.5 lg:pb-0 lg:text-center lg:[align-content:safe_center]"
+        <section
+          aria-label="Projects"
+          tabIndex={0}
+          className="work-scroll -mx-8 min-h-0 flex-1 overflow-y-auto px-5 focus-visible:outline-offset-[-2px]"
         >
-          {workProjects.map((project) => (
-            <div key={project.title} className="lg:grid lg:row-span-4 lg:grid-rows-subgrid">
-              <h1 className="mb-8 lg:mb-6">{project.title}</h1>
-              <a
-                href={project.href}
-                target={project.href.startsWith('/') ? undefined : '_blank'}
-                rel="noreferrer"
-                className="block group"
-              >
-                <Image
-                  src={project.src}
-                  alt={project.alt}
-                  className="w-full lg:aspect-[3/2] object-cover rounded-lg transition-transform duration-200 group-hover:scale-[1.02]"
-                />
-              </a>
-              <p className="text-zinc-400 mt-8 lg:mt-6 lg:text-balance">{project.description}</p>
-              <a
-                href={project.href}
-                target={project.href.startsWith('/') ? undefined : '_blank'}
-                rel="noreferrer"
-                className="mt-3 inline-block justify-self-center underline underline-offset-4"
-              >
-                {project.linkText} →
-              </a>
-            </div>
-          ))}
-          {/* image stack example */}
-          {/* <div className="text-center max-w-md mt-16">
+          <div
+            className="mx-auto grid min-h-full w-full max-w-md grid-cols-1 content-start gap-12
+            pb-8 text-sm md:text-base lg:max-w-[90rem] lg:grid-cols-3 lg:gap-y-0
+            lg:px-1.5 lg:pb-0 lg:text-center lg:[align-content:safe_center]"
+          >
+            {workProjects.map((project) => (
+              <div key={project.title} className="lg:grid lg:row-span-4 lg:grid-rows-subgrid">
+                <h1 className="mb-8 lg:mb-6">{project.title}</h1>
+                <a
+                  href={project.href}
+                  target={project.href.startsWith('/') ? undefined : '_blank'}
+                  rel="noreferrer"
+                  className="block group"
+                >
+                  <Image
+                    src={project.src}
+                    alt={project.alt}
+                    className="w-full lg:aspect-[3/2] object-cover rounded-lg transition-transform duration-200 group-hover:scale-[1.02]"
+                  />
+                </a>
+                <p className="text-zinc-400 mt-8 lg:mt-6 lg:text-balance">{project.description}</p>
+                <a
+                  href={project.href}
+                  target={project.href.startsWith('/') ? undefined : '_blank'}
+                  rel="noreferrer"
+                  className="mt-3 inline-block justify-self-center underline underline-offset-4"
+                >
+                  {project.linkText} →
+                </a>
+              </div>
+            ))}
+            {/* image stack example */}
+            {/* <div className="text-center max-w-md mt-16">
             <h1 className="mb-8">CohenChessClub</h1>
             <ImgStack
               images={mosaicImages}
@@ -143,7 +148,8 @@ export default function App() {
               rankings.
             </p>
           </div> */}
-        </div>
+          </div>
+        </section>
       </div>
     );
   }
