@@ -1,4 +1,12 @@
 import { Flock } from './flock';
+import {
+  canopyDepth,
+  depthScale,
+  guideFlock,
+  photoCover,
+  preflight,
+  type Photo,
+} from './flockScene';
 
 let ctx: OffscreenCanvasRenderingContext2D;
 let flock: Flock;
@@ -9,74 +17,89 @@ let interval = 1000 / 30;
 let cost = 0;
 let ready = false;
 let flightTime = 0;
-const stagger = 2.6;
-const fade = 0.7;
 let width = 0,
   height = 0;
-const { sin, cos, sqrt, min, max } = Math;
+let cover: ReturnType<typeof photoCover>;
+let portrait = false;
+const masks = new Map<boolean, ImageBitmap | null>();
+const { sin, sqrt, min, max } = Math;
+
+function loadMask(portrait: boolean) {
+  if (masks.has(portrait)) return;
+  masks.set(portrait, null);
+  fetch(portrait ? '/img/canopy-portrait.png' : '/img/canopy-1600.png')
+    .then((response) => {
+      if (!response.ok) throw new Error('Canopy mask unavailable');
+      return response.blob();
+    })
+    .then((blob) => createImageBitmap(blob))
+    .then((bitmap) => {
+      masks.set(portrait, bitmap);
+    })
+    .catch(() => {
+      // Near birds are still safe to draw if the far layer cannot be masked.
+    });
+}
+
+function drawLayer(far: boolean, count: number, opacity: number) {
+  const px = cover.width / 1040,
+    py = cover.height / 1010;
+  const centerX = cover.left + cover.width * 0.5;
+  const centerY = cover.top + cover.height * 0.56;
+  const size = width < 768 ? 1.28 : 1.7;
+  ctx.globalAlpha = opacity;
+  ctx.beginPath();
+  for (let i = 0; i < count; i++) {
+    const b = flock.birds[i];
+    if (b.z > canopyDepth !== far) continue;
+    const x = centerX + px * b.x,
+      y = centerY + py * b.y;
+    const span = size * depthScale(b.z);
+    if (x < -span || y < -span || x > width + span || y > height + span) continue;
+
+    const vx = b.vx * px,
+      vy = b.vy * py;
+    const speed = sqrt(vx * vx + vy * vy + 0.01);
+    const fx = (vx * span) / speed,
+      fy = (vy * span) / speed;
+    const stroke = b.phase > 0 ? 0.56 * sin(b.phase) - 0.22 : -0.22;
+    const reach = sqrt(1 - stroke * stroke) * (0.65 + (0.35 * Math.abs(vx)) / speed);
+    const wx = -fy * reach;
+    const wy = fx * reach * 0.74 + span * sin(b.bank) * 0.63;
+    const lift = span * stroke * 0.61;
+    ctx.moveTo(x + fx * 0.59, y + fy * 0.59);
+    ctx.lineTo(x + fx * 0.17 + wx * 0.43, y + fy * 0.17 + wy * 0.43 + lift * 0.43 - span * 0.1);
+    ctx.lineTo(x - fx * 0.29 + wx, y - fy * 0.29 + wy + lift);
+    ctx.lineTo(x - fx * 0.2 + wx * 0.27, y - fy * 0.2 + wy * 0.27 + lift * 0.27 + span * 0.12);
+    ctx.lineTo(x - fx * 0.66, y - fy * 0.66 + span * 0.1);
+    ctx.lineTo(x - fx * 0.2 - wx * 0.27, y - fy * 0.2 - wy * 0.27 + lift * 0.27 + span * 0.12);
+    ctx.lineTo(x - fx * 0.29 - wx, y - fy * 0.29 - wy + lift);
+    ctx.lineTo(x + fx * 0.17 - wx * 0.43, y + fy * 0.17 - wy * 0.43 + lift * 0.43 - span * 0.1);
+  }
+  ctx.fill();
+}
 
 function draw() {
-  const compact = width < 768;
-  const center = height * 0.55;
-  const scale = width / (compact ? 840 : 1000);
-  const vertical = min(scale * (compact ? 1.8 : 1), height / 350);
-  const size = min(5, max(2.8, scale * 3.4), height / 34);
   ctx.clearRect(0, 0, width, height);
   ctx.fillStyle = '#171a22';
-  ctx.globalAlpha = 1;
-  ctx.beginPath();
-  const entering = flightTime < stagger + fade;
-  let opacity = 1;
-  for (let i = 0; i < flock.count; i++) {
-    // Array order is independent of position. Stagger by index so entrances
-    // scatter across the sky, with adjacent opacity levels batched together.
-    if (entering) {
-      const age = flightTime - (i / flock.birds.length) * stagger;
-      if (age <= 0) break;
-      const alpha = Math.round(min(1, age / fade) * 24) / 24;
-      if (alpha !== opacity) {
-        if (i > 0) ctx.fill();
-        ctx.beginPath();
-        ctx.globalAlpha = opacity = alpha;
-      }
-    }
-    const b = flock.birds[i];
-    const depth = 820 / (820 + b.z);
-    const x = width / 2 + scale * depth * b.x;
-    const y = center + vertical * depth * b.y;
-    const span = size * depth;
-
-    // Project forward and banked wing axes onto the camera plane.
-    const speed = sqrt(b.vx * b.vx + b.vz * b.vz + 0.01);
-    const forward = span / sqrt(speed * speed + b.vy * b.vy);
-    const fx = (b.vx - (b.vz * b.x * depth) / 820) * forward;
-    const fy = (b.vy - (b.vz * b.y * depth) / 820) * forward;
-    const side = (b.vz + (b.vx * b.x * depth) / 820) / speed;
-    // Gliders hold their wings open. Only flapping birds need a sine.
-    const stroke = b.phase > 0 ? 0.56 * sin(b.phase) - 0.22 : -0.22;
-    const reach = sqrt(1 - stroke * stroke) * span;
-    const lift = stroke * span;
-    const roll = sin(b.bank),
-      level = cos(b.bank);
-    const wx = reach * side * level;
-    const wy = reach * roll;
-    const lx = x - lift * side * roll;
-    const ly = y + lift * level;
-    const hx = x + fx * 0.17,
-      hy = y + fy * 0.17;
-    // Swept wingtips, a bent leading edge and a tapered tail.
-    ctx.moveTo(x + fx * 0.59, y + fy * 0.59);
-    ctx.lineTo(hx + wx * 0.43, hy + wy * 0.43 + lift * 0.25 - span * 0.13);
-    ctx.lineTo(lx + wx - fx * 0.3, ly + wy - fy * 0.3);
-    ctx.lineTo(x + wx * 0.27 - fx * 0.2, y + wy * 0.27 - fy * 0.2 + span * 0.12);
-    ctx.lineTo(x - fx * 0.66, y - fy * 0.66 + span * 0.1);
-    ctx.lineTo(x - wx * 0.27 - fx * 0.2, y - wy * 0.27 - fy * 0.2 + span * 0.12);
-    ctx.lineTo(lx - wx - fx * 0.3, ly - wy - fy * 0.3);
-    ctx.lineTo(hx - wx * 0.43, hy - wy * 0.43 + lift * 0.25 - span * 0.13);
+  const opacity = min(1, flightTime / 0.8);
+  const count = min(flock.count, Math.ceil((flock.count * flightTime) / 1.8));
+  const mask = masks.get(portrait);
+  if (mask) {
+    drawLayer(true, count, opacity * 0.82);
+    // Erase only distant birds, not the foreground flock or the photo.
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'destination-out';
+    ctx.drawImage(
+      mask,
+      cover.left,
+      cover.top + cover.height * 0.505,
+      cover.width,
+      (cover.height * mask.height) / 1200,
+    );
+    ctx.globalCompositeOperation = 'source-over';
   }
-  // fill closes all the subpaths. Calling closePath per bird repeatedly
-  // recomputes bounds for the entire growing path in some browsers.
-  ctx.fill();
+  drawLayer(false, count, opacity);
 }
 
 function frame() {
@@ -95,9 +118,8 @@ function frame() {
   last = now;
   const elapsed = performance.now() - now;
   cost += (elapsed - cost) * 0.05;
-  // Leave room for compositing on devices with slow software canvases.
-  if (cost > 7 && flock.count > 180) {
-    flock.count = max(180, Math.floor(flock.count * 0.8));
+  if (cost > 7 && flock.count > 150) {
+    flock.count = max(150, Math.floor(flock.count * 0.8));
     interval = 1000 / 24;
     cost = 0;
   }
@@ -106,7 +128,7 @@ function frame() {
 
 type Command =
   | { surface: OffscreenCanvas; paused: boolean }
-  | { width: number; height: number; scale: number }
+  | { width: number; height: number; scale: number; photo: Photo }
   | { paused: boolean };
 
 self.onmessage = ({ data }: MessageEvent<Command>) => {
@@ -122,12 +144,20 @@ self.onmessage = ({ data }: MessageEvent<Command>) => {
   if ('width' in data) {
     width = data.width;
     height = data.height;
-    if (!width || !height) return;
+    if (!width || !height || !data.photo.width || !data.photo.height) return;
+    cover = photoCover(data.photo);
+    portrait = data.photo.portrait;
+    loadMask(portrait);
     const dpr = min(data.scale, sqrt(1100000 / (width * height)));
     ctx.canvas.width = Math.round(width * dpr);
     ctx.canvas.height = Math.round(height * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    flock ??= new Flock(min(820, max(320, Math.round(width * 0.74))));
+    if (!flock) {
+      flock = new Flock(min(270, max(200, Math.round(width * 0.54))));
+      flock.shapeRoute = guideFlock;
+      // Settle the flock offscreen so the first visible birds are already in flight.
+      for (let i = 0; i < preflight * 48; i++) flock.step(1 / 48);
+    }
     frame();
   } else {
     paused = data.paused;

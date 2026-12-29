@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 
-export function SkyFlock() {
+export function SkyFlock({ image }: { image: RefObject<HTMLImageElement | null> }) {
   const sky = useRef<HTMLDivElement>(null);
   const [state, setState] = useState<'idle' | 'playing' | 'paused'>('idle');
   const toggle = useRef<(() => void) | null>(null);
@@ -15,13 +15,27 @@ export function SkyFlock() {
       return;
 
     let worker: Worker | null = null;
-    let paused = false;
+    let paused = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     let loaded = document.readyState === 'complete';
     let idle = 0;
     const observer = new ResizeObserver(resize);
 
     function resize() {
-      worker?.postMessage({
+      if (!worker) return;
+      const canvas = host.getBoundingClientRect();
+      const photo = image.current;
+      if (!photo?.naturalWidth) return;
+      const imageBox = photo.getBoundingClientRect();
+      worker.postMessage({
+        photo: {
+          left: imageBox.left - canvas.left,
+          top: imageBox.top - canvas.top,
+          width: imageBox.width,
+          height: imageBox.height,
+          naturalWidth: photo.naturalWidth,
+          naturalHeight: photo.naturalHeight,
+          portrait: photo.currentSrc.includes('portrait'),
+        },
         width: host.clientWidth,
         height: host.clientHeight,
         scale: Math.min(devicePixelRatio, 2),
@@ -51,6 +65,7 @@ export function SkyFlock() {
         host.append(canvas);
         worker.postMessage({ surface, paused }, [surface]);
         observer.observe(host);
+        resize();
       } catch {
         stop();
       }
@@ -76,18 +91,21 @@ export function SkyFlock() {
       sync();
     };
 
+    const photo = image.current;
+    photo?.addEventListener('load', resize);
     sync();
     window.addEventListener('load', onLoad);
     document.addEventListener('visibilitychange', sync);
     return () => {
       toggle.current = null;
+      photo?.removeEventListener('load', resize);
       window.removeEventListener('load', onLoad);
       document.removeEventListener('visibilitychange', sync);
       if (window.cancelIdleCallback) window.cancelIdleCallback(idle);
       else clearTimeout(idle);
       stop();
     };
-  }, []);
+  }, [image]);
 
   const playing = state === 'playing';
   return (
@@ -95,7 +113,7 @@ export function SkyFlock() {
       <div
         ref={sky}
         aria-hidden="true"
-        className="home-sky absolute inset-x-0 top-0 bottom-[56%] pointer-events-none"
+        className="home-sky absolute inset-x-0 top-0 bottom-0 pointer-events-none"
       />
       {state !== 'idle' && (
         <button

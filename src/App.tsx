@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Image } from './components/Image';
 import { CopyEmail } from './components/CopyEmail';
 import { SkyFlock } from './components/SkyFlock';
@@ -39,6 +39,7 @@ const workProjects = [
 ];
 
 export default function App() {
+  const heroImage = useRef<HTMLImageElement>(null);
   const [currentPage, setCurrentPage] = useState<Page>(() =>
     typeof window !== 'undefined' && window.location.hash === '#work' ? 'work' : 'home',
   );
@@ -176,6 +177,7 @@ export default function App() {
             sizes="100vw"
           />
           <img
+            ref={heroImage}
             alt=""
             src="/img/header-1600.webp"
             srcSet="/img/header-960.webp 960w, /img/header-1600.webp 1600w, /img/header-2400.webp 2400w"
@@ -184,7 +186,7 @@ export default function App() {
             className="absolute inset-0 h-full w-full object-cover"
           />
         </picture>
-        <SkyFlock />
+        <SkyFlock image={heroImage} />
         <div className="home-shade absolute inset-0" />
         <div className="absolute inset-0 flex items-center justify-center">
           <div className="text-center">

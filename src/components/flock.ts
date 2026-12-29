@@ -39,6 +39,7 @@ export class Flock {
   private target = { x: 0, y: 0, z: 0 };
   readonly birds;
   count: number;
+  shapeRoute?: (target: { x: number; y: number; z: number }, time: number) => void;
 
   constructor(count: number, random = Math.random) {
     this.next = new Int32Array(count);
@@ -123,6 +124,7 @@ export class Flock {
       const b = birds[i];
       const weight = 1 / Math.max(1, b.neighbors);
       this.route(this.time + b.lag, b.group, b.orbit, this.target);
+      this.shapeRoute?.(this.target, this.time + b.lag);
       b.ax = b.ax * weight + 3.8 * (this.target.x - b.x) - 2.7 * b.vx;
       b.ay = b.ay * weight + 3.8 * (this.target.y - b.y) - 2.7 * b.vy;
       b.az = b.az * weight + 3.8 * (this.target.z - b.z) - 2.7 * b.vz;
