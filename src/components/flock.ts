@@ -7,7 +7,14 @@ const beatEnd = 4 * PI;
 export const cameraDistance = 520;
 export const textPlane = -250;
 export const eyeHeight = 110;
+export const canopyDepth = 195;
+const passTime = 7.5;
 type Lane = 'flock' | 'near' | 'middle';
+
+function smooth(value: number) {
+  const u = Math.min(1, Math.max(0, value));
+  return u * u * (3 - 2 * u);
+}
 
 // The flock shares a route, but each bird samples it at a different time.
 // Independent phases, speeds and a wandering heading vary the sweeps and turns.
@@ -21,7 +28,6 @@ function flightPath(random: () => number) {
   const sweepRate = 0.33 + random() * 0.13;
   const climbRate = 1.04 + random() * 0.51;
   const depthRate = 0.48 + random() * 0.24;
-  const passInterval = 11 + random() * 4;
   const direction = random() < 0.5 ? 1 : -1;
 
   return (
@@ -34,28 +40,46 @@ function flightPath(random: () => number) {
     const split = group * (1 - cos(t * 0.64 + fork)) * 0.5;
     const swirl = orbit + t * 1.1;
     const sweep = heading + t * sweepRate + 0.52 * sin(t * 0.43 + drift);
+    // The settled flock banks around the title, always behind the text plane.
     target.x =
-      215 * sin(sweep) + 40 * sin(t * 0.74 + climb) + 60 * split * cos(t + depth) + 42 * cos(swirl);
+      150 * sin(sweep) + 35 * sin(t * 0.74 + climb) + 50 * split * cos(t + depth) + 42 * cos(swirl);
     target.y =
-      36 * sin(t * climbRate + climb) + 36 * split * sin(t * 1.6 + heading) + 34 * sin(swirl);
-    target.y += 32 * (1 + sin(t * 0.71 + drift));
-    target.z = 120 * sin(t * depthRate + depth) + 62 * split + 40 * cos(swirl + t * 0.84);
+      eyeHeight -
+      15 +
+      28 * sin(t * climbRate + climb) +
+      32 * split * sin(t * 1.6 + heading) +
+      32 * sin(swirl);
+    target.z = 84 * sin(t * depthRate + depth) + 55 * split + 35 * cos(swirl + t * 0.84);
 
-    // Small groups bank out of the main flock, cross the line of sight at
-    // different depths, then rejoin. The same steering rules still apply.
-    if (lane === 'flock') return;
-    const pass = Math.round((t - 4.6) / passInterval);
-    const offset = t - 4.6 - pass * passInterval;
-    if (Math.abs(offset) >= 4.5) return;
-    const approach = 0.5 + 0.5 * cos((PI * offset) / 4.5);
-    const side = pass % 2 === 0 ? direction : -direction;
-    const close = lane === 'near';
-    const x = side * offset * (close ? 82 : 117) + 32 * cos(orbit);
-    const y = eyeHeight + 34 * sin(orbit + pass) + 17 * sin(offset * 1.3 + fork);
-    const z = close ? -395 - 65 * cos(orbit + pass + fork) : -86 - 70 * cos(orbit);
-    target.x += (x - target.x) * approach;
-    target.y += (y - target.y) * approach;
-    target.z += (z - target.z) * approach;
+    // One pass toward the viewer. Most birds bank just behind the letters,
+    // while a few come close to the camera before rejoining the same flock.
+    const offset = t - passTime;
+    if (Math.abs(offset) < 4.5) {
+      const approach = 0.5 + 0.5 * cos((PI * offset) / 4.5);
+      if (lane === 'flock') {
+        target.z += (-126 + 38 * cos(orbit) - target.z) * approach;
+      } else {
+        const close = lane === 'near';
+        const x = direction * offset * (close ? 82 : 117) + 32 * cos(orbit);
+        const y = eyeHeight + 34 * sin(orbit) + 17 * sin(offset * 1.3 + fork);
+        const z = close ? -395 - 65 * cos(orbit + fork) : -86 - 70 * cos(orbit);
+        target.x += (x - target.x) * approach;
+        target.y += (y - target.y) * approach;
+        target.z += (z - target.z) * approach;
+      }
+    }
+
+    // Start within the right shoreline canopy, then rise above the treetops.
+    // Each bird's lag carries this turn through the flock without a reset.
+    if (t < 6) {
+      const emerging = 1 - smooth((t - 2) / 4);
+      const x = 240 + 18 * sin(drift) - 51 * t + 28 * cos(swirl);
+      const y = eyeHeight + 78 - 120 * smooth((t + 0.25) / 4.5) + 16 * sin(swirl);
+      const z = 335 + 32 * cos(orbit);
+      target.x += (x - target.x) * emerging;
+      target.y += (y - target.y) * emerging;
+      target.z += (z - target.z) * emerging;
+    }
   };
 }
 

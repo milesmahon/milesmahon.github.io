@@ -11,7 +11,7 @@ test('a close pass crosses both sides of the headline and rejoins the flock', ()
   let front = false;
   let behind = false;
   let largest = 0;
-  for (let frame = 0; frame < 360; frame++) {
+  for (let frame = 0; frame < 450; frame++) {
     flock.step(1 / 30);
     for (const bird of flock.birds) {
       assert.ok(cameraDistance + bird.z > 38);
@@ -67,7 +67,7 @@ test('the flock stays finite through tight turns and a reduced bird budget', () 
     flock.step(i % 2 ? 1 / 30 : 0.05);
     for (let j = 0; j < flock.count; j++) {
       const b = flock.birds[j];
-      assert.ok(Math.abs(b.x) < 600 && Math.abs(b.y) < 220 && Math.abs(b.z) < 500);
+      assert.ok(Math.abs(b.x) < 600 && Math.abs(b.y - eyeHeight) < 220 && Math.abs(b.z) < 500);
       assert.ok(Math.abs(b.bank) <= 1);
     }
   }

@@ -1,4 +1,5 @@
-import { cameraDistance, eyeHeight, Flock, textPlane } from './flock';
+import { photoCover, type Photo } from './flockScene';
+import { canopyDepth, cameraDistance, eyeHeight, Flock, textPlane } from './flock';
 
 let far: OffscreenCanvasRenderingContext2D;
 let near: OffscreenCanvasRenderingContext2D;
@@ -17,21 +18,64 @@ let width = 0,
   height = 0;
 const { sin, cos, sqrt, min, max } = Math;
 
+let cover: ReturnType<typeof photoCover>;
+let portrait = false;
+const masks = new Map<boolean, ImageBitmap | null>();
+
+function loadMask(portrait: boolean) {
+  if (masks.has(portrait)) return;
+  masks.set(portrait, null);
+  fetch(portrait ? '/img/canopy-portrait.png' : '/img/canopy-1600.png')
+    .then((response) => {
+      if (!response.ok) throw new Error('Canopy mask unavailable');
+      return response.blob();
+    })
+    .then((blob) => createImageBitmap(blob))
+    .then((bitmap) => {
+      masks.set(portrait, bitmap);
+    })
+    .catch(() => {
+      // Near birds are still safe to draw if the far layer cannot be masked.
+    });
+}
+
 function draw() {
+  far.clearRect(0, 0, width, height);
+  if (hadNearBirds) near.clearRect(0, 0, width, height);
+  hadNearBirds = false;
+  far.fillStyle = 'rgba(24, 27, 35, 0.87)';
+  near.fillStyle = '#101219';
+  const mask = masks.get(portrait);
+  if (mask && flightTime < 9) {
+    drawLayer(true);
+    // The canopy mask only occludes birds that are still beyond the trees.
+    far.globalAlpha = 1;
+    far.globalCompositeOperation = 'destination-out';
+    far.drawImage(
+      mask,
+      cover.left,
+      cover.top + cover.height * 0.505,
+      cover.width,
+      (cover.height * mask.height) / 1200,
+    );
+    far.globalCompositeOperation = 'source-over';
+  }
+  drawLayer(false);
+}
+
+function drawLayer(behindTrees: boolean) {
   const compact = width < 768;
   const scale = width / (compact ? 930 : 1100);
   const vertical = height / (compact ? 675 : 560);
   const size = min(6, max(3.5, scale * 4.6), height / 58);
-  far.clearRect(0, 0, width, height);
-  far.fillStyle = 'rgba(24, 27, 35, 0.87)';
   far.globalAlpha = 1;
   far.beginPath();
-  if (hadNearBirds) near.clearRect(0, 0, width, height);
-  hadNearBirds = false;
-  near.fillStyle = '#101219';
   const entering = flightTime < stagger + fade;
   let opacity = 1;
   for (let i = 0; i < flock.count; i++) {
+    const b = flock.birds[i];
+    const occludedByTrees = b.z > canopyDepth;
+    if (occludedByTrees !== behindTrees) continue;
     // Array order is independent of position. Stagger by index so entrances
     // scatter across the sky, with adjacent opacity levels batched together.
     if (entering) {
@@ -44,11 +88,20 @@ function draw() {
         far.globalAlpha = opacity = alpha;
       }
     }
-    const b = flock.birds[i];
     const depth = cameraDistance / max(38, cameraDistance + b.z);
-    const x = width / 2 + scale * depth * b.x;
-    const y = height / 2 + vertical * depth * (b.y - eyeHeight);
-    const span = size * depth;
+    let x = width / 2 + scale * depth * b.x;
+    let y = height / 2 + vertical * depth * (b.y - eyeHeight);
+    let span = size * depth;
+    // Anchor distant birds to the cropped photo. Ease into the camera's
+    // perspective as they leave the canopy and approach the headline.
+    if (b.z > 150) {
+      const u = min(1, (b.z - 150) / 135);
+      const blend = u * u * (3 - 2 * u);
+      x += (cover.left + cover.width * (0.5 + b.x / 1100) - x) * blend;
+      y += (cover.top + cover.height * (0.5 + (b.y - eyeHeight) / 560) - y) * blend;
+      span *= 1 - 0.2 * blend;
+    }
+    if (behindTrees && y > cover.top + cover.height * 0.68) continue;
     if (x < -2 * span || x > width + 2 * span || y < -2 * span || y > height + 2 * span) continue;
 
     // Project forward and banked wing axes onto the camera plane.
@@ -174,7 +227,7 @@ function frame() {
 
 type Command =
   | { surface: OffscreenCanvas; near: OffscreenCanvas; paused: boolean }
-  | { width: number; height: number; scale: number }
+  | { width: number; height: number; scale: number; photo: Photo }
   | { paused: boolean };
 
 self.onmessage = ({ data }: MessageEvent<Command>) => {
@@ -193,6 +246,9 @@ self.onmessage = ({ data }: MessageEvent<Command>) => {
     width = data.width;
     height = data.height;
     if (!width || !height) return;
+    cover = photoCover(data.photo);
+    portrait = data.photo.portrait;
+    if (flightTime < 9) loadMask(portrait);
     const dpr = min(data.scale, sqrt(1100000 / (width * height)));
     for (const ctx of [far, near]) {
       ctx.canvas.width = Math.round(width * dpr);
