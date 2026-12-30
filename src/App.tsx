@@ -184,10 +184,10 @@ export default function App() {
             className="absolute inset-0 h-full w-full object-cover"
           />
         </picture>
-        <SkyFlock />
         <div className="home-shade absolute inset-0" />
+        <SkyFlock />
         <div className="absolute inset-0 flex items-center justify-center">
-          <div className="text-center">
+          <div className="text-center [text-shadow:0_1px_5px_rgb(0_0_0/55%)]">
             <h1 className="mb-2 text-white drop-shadow-lg text-lg">Miles, programmer</h1>
             <p className="text-zinc-200 drop-shadow-lg">Web & software development.</p>
           </div>

@@ -1,6 +1,31 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { Flock } from '../src/components/flock.ts';
+import { cameraDistance, eyeHeight, Flock, textPlane } from '../src/components/flock.ts';
+
+test('a close pass crosses both sides of the headline and rejoins the flock', () => {
+  let seed = 123;
+  const flock = new Flock(320, () => {
+    seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
+    return seed / 2 ** 32;
+  });
+  let front = false;
+  let behind = false;
+  let largest = 0;
+  for (let frame = 0; frame < 360; frame++) {
+    flock.step(1 / 30);
+    for (const bird of flock.birds) {
+      assert.ok(cameraDistance + bird.z > 38);
+      const depth = cameraDistance / (cameraDistance + bird.z);
+      largest = Math.max(largest, depth);
+      if (Math.abs(bird.x * depth) > 100 || Math.abs((bird.y - eyeHeight) * depth) > 25) continue;
+      if (bird.z < textPlane) front = true;
+      else behind = true;
+    }
+  }
+  assert.ok(front && behind);
+  assert.ok(largest > 5);
+  assert.ok(flock.birds.every((bird) => bird.z > textPlane));
+});
 
 test('birds separate, align and cohere across cells in depth', () => {
   const acceleration = (distance, speed = 0) => {

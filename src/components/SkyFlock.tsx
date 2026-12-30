@@ -2,11 +2,13 @@ import { useEffect, useRef, useState } from 'react';
 
 export function SkyFlock() {
   const sky = useRef<HTMLDivElement>(null);
+  const foreground = useRef<HTMLDivElement>(null);
   const [state, setState] = useState<'idle' | 'playing' | 'paused'>('idle');
   const toggle = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     const host = sky.current!;
+    const front = foreground.current!;
     if (
       !window.Worker ||
       !HTMLCanvasElement.prototype.transferControlToOffscreen ||
@@ -33,6 +35,7 @@ export function SkyFlock() {
       worker = null;
       observer.disconnect();
       host.replaceChildren();
+      front.replaceChildren();
       setState('idle');
     }
 
@@ -40,16 +43,14 @@ export function SkyFlock() {
       idle = 0;
       if (document.hidden || worker) return;
       try {
-        const canvas = document.createElement('canvas');
-        canvas.className = 'h-full w-full';
-        const surface = canvas.transferControlToOffscreen();
+        const surface = addCanvas(host);
+        const near = addCanvas(front);
         worker = new Worker(new URL('./flock.worker.ts', import.meta.url), {
           type: 'module',
         });
         worker.onerror = stop;
         worker.onmessage = () => setState(paused ? 'paused' : 'playing');
-        host.append(canvas);
-        worker.postMessage({ surface, paused }, [surface]);
+        worker.postMessage({ surface, near, paused }, [surface, near]);
         observer.observe(host);
       } catch {
         stop();
@@ -92,10 +93,11 @@ export function SkyFlock() {
   const playing = state === 'playing';
   return (
     <>
+      <div ref={sky} aria-hidden="true" className="home-sky absolute inset-0 pointer-events-none" />
       <div
-        ref={sky}
+        ref={foreground}
         aria-hidden="true"
-        className="home-sky absolute inset-x-0 top-0 bottom-[56%] pointer-events-none"
+        className="absolute inset-0 z-[1] pointer-events-none"
       />
       {state !== 'idle' && (
         <button
@@ -111,4 +113,11 @@ export function SkyFlock() {
       )}
     </>
   );
+}
+
+function addCanvas(host: HTMLElement) {
+  const canvas = document.createElement('canvas');
+  canvas.className = 'h-full w-full';
+  host.append(canvas);
+  return canvas.transferControlToOffscreen();
 }

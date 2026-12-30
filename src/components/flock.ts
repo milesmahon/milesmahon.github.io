@@ -4,6 +4,10 @@ const radius = 32;
 const cell = (x: number, y: number, z: number) => (x & 31) | ((y & 15) << 5) | ((z & 15) << 9);
 const { sin, cos, sqrt, floor, PI } = Math;
 const beatEnd = 4 * PI;
+export const cameraDistance = 520;
+export const textPlane = -250;
+export const eyeHeight = 110;
+type Lane = 'flock' | 'near' | 'middle';
 
 // The flock shares a route, but each bird samples it at a different time.
 // Independent phases, speeds and a wandering heading vary the sweeps and turns.
@@ -17,8 +21,16 @@ function flightPath(random: () => number) {
   const sweepRate = 0.33 + random() * 0.13;
   const climbRate = 1.04 + random() * 0.51;
   const depthRate = 0.48 + random() * 0.24;
+  const passInterval = 11 + random() * 4;
+  const direction = random() < 0.5 ? 1 : -1;
 
-  return (t: number, group: number, orbit: number, target: { x: number; y: number; z: number }) => {
+  return (
+    t: number,
+    group: number,
+    orbit: number,
+    lane: Lane,
+    target: { x: number; y: number; z: number },
+  ) => {
     const split = group * (1 - cos(t * 0.64 + fork)) * 0.5;
     const swirl = orbit + t * 1.1;
     const sweep = heading + t * sweepRate + 0.52 * sin(t * 0.43 + drift);
@@ -26,7 +38,24 @@ function flightPath(random: () => number) {
       215 * sin(sweep) + 40 * sin(t * 0.74 + climb) + 60 * split * cos(t + depth) + 42 * cos(swirl);
     target.y =
       36 * sin(t * climbRate + climb) + 36 * split * sin(t * 1.6 + heading) + 34 * sin(swirl);
-    target.z = 155 * sin(t * depthRate + depth) + 88 * split + 52 * cos(swirl + t * 0.84);
+    target.y += 32 * (1 + sin(t * 0.71 + drift));
+    target.z = 120 * sin(t * depthRate + depth) + 62 * split + 40 * cos(swirl + t * 0.84);
+
+    // Small groups bank out of the main flock, cross the line of sight at
+    // different depths, then rejoin. The same steering rules still apply.
+    if (lane === 'flock') return;
+    const pass = Math.round((t - 4.6) / passInterval);
+    const offset = t - 4.6 - pass * passInterval;
+    if (Math.abs(offset) >= 4.5) return;
+    const approach = 0.5 + 0.5 * cos((PI * offset) / 4.5);
+    const side = pass % 2 === 0 ? direction : -direction;
+    const close = lane === 'near';
+    const x = side * offset * (close ? 82 : 117) + 32 * cos(orbit);
+    const y = eyeHeight + 34 * sin(orbit + pass) + 17 * sin(offset * 1.3 + fork);
+    const z = close ? -395 - 65 * cos(orbit + pass + fork) : -86 - 70 * cos(orbit);
+    target.x += (x - target.x) * approach;
+    target.y += (y - target.y) * approach;
+    target.z += (z - target.z) * approach;
   };
 }
 
@@ -44,14 +73,16 @@ export class Flock {
     this.next = new Int32Array(count);
     this.count = count;
     this.route = flightPath(random);
-    this.birds = Array.from({ length: count }, () => {
+    this.birds = Array.from({ length: count }, (_, i) => {
       const lag = (random() + random() - 1) * 2.35;
       const group = random() < 0.38 ? -1 : 1;
       const orbit = random() * 2 * PI;
+      // Keep the near group sparse so a pass only briefly obscures the text.
+      const lane: Lane = i % 32 === 0 ? 'near' : i % 12 === 3 ? 'middle' : 'flock';
       // Start already moving along this visit's route.
-      this.route(lag - 0.1, group, orbit, this.target);
+      this.route(lag - 0.1, group, orbit, lane, this.target);
       const { x, y, z } = this.target;
-      this.route(lag, group, orbit, this.target);
+      this.route(lag, group, orbit, lane, this.target);
       const glide = 14 + random() * 22;
       return {
         x: this.target.x + (random() - 0.5) * 70,
@@ -67,6 +98,7 @@ export class Flock {
         bank: 0,
         lag,
         group,
+        lane,
         orbit,
         glide,
         phase: random() * (beatEnd + glide) - glide,
@@ -122,7 +154,7 @@ export class Flock {
     for (let i = 0; i < count; i++) {
       const b = birds[i];
       const weight = 1 / Math.max(1, b.neighbors);
-      this.route(this.time + b.lag, b.group, b.orbit, this.target);
+      this.route(this.time + b.lag, b.group, b.orbit, b.lane, this.target);
       b.ax = b.ax * weight + 3.8 * (this.target.x - b.x) - 2.7 * b.vx;
       b.ay = b.ay * weight + 3.8 * (this.target.y - b.y) - 2.7 * b.vy;
       b.az = b.az * weight + 3.8 * (this.target.z - b.z) - 2.7 * b.vz;
